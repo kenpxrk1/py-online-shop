@@ -1,0 +1,14 @@
+# Generic single-database configuration with an async dbapi.
+
+## Useful commands
+
+- Create migration:
+```bash
+uv run alembic revision --autogenerate --rev-id migration_id -m "migration_message"
+```
+
+- Delete migration:
+```b
+uv run alembic downgrade base
+rm services/app/src/app/migrations/versions/id_name.py
+```
