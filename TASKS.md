@@ -1,0 +1,15 @@
+# TASKS
+
+### initial:
+
+- Create SQLAlchemy models
+- Create Alembic migrations
+- Add Postgres, PGAdmin compose files
+- Add ci (linter, tests) checks
+- Add precommit hook (linter, tests) checks
+
+
+### feat-1
+
+- Add RDBC auth module based on JWT-tokens
+- Create auth API
