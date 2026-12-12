@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: online_shop_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d online_shop_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/online_shop_db
+      PYTHONPATH: services/app/src
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Apply database migrations
+        run: uv run alembic upgrade head
+
+      - name: Check database schema
+        run: uv run alembic check
+
+      - name: Check application imports
+        run: |
+          uv run python -c "from app.main import app; print(app.title)"
+
+      - name: Run Ruff lint
+        run: uv run ruff check .
+
+      - name: Check Ruff formatting
+        run: uv run ruff format --check .
+
+      - name: Application healthcheck
+        run: |
+          uv run uvicorn app.main:app \
+            --host 127.0.0.1 \
+            --port 8000 &
+
+          SERVER_PID=$!
+
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 30); do
+            if response=$(curl -fsS http://127.0.0.1:8000/health); then
+              if [ "$response" = '{"status":"ok"}' ]; then
+                echo "Healthcheck passed: $response"
+                exit 0
+              fi
+            
+              echo "Unexpected healthcheck response: $response"
+              exit 1
+            fi
+
+            if ! kill -0 $SERVER_PID 2>/dev/null; then
+              echo "Uvicorn process exited unexpectedly"
+              exit 1
+            fi
+
+            sleep 1
+          done
+
+          echo "Application did not start within 30 seconds"
+          exit 1
+
+      - name: Run tests
+        run: uv run pytest
