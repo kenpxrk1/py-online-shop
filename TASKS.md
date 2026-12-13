@@ -18,3 +18,8 @@
 ### feat-2
 
 - Add catalog operations with filters, pagination
+
+
+### feat-3
+
+- Add test coverage report tools. Integrate coverage report into ci workflow
