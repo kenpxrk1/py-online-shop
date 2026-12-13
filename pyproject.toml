@@ -23,6 +23,7 @@ dev = [
     "ruff>=0.9.0",
     "pre-commit>=4.7.0",
     "aiosqlite>=0.22.1",
+    "pytest-cov>=7.1.0",
 ]
 
 [tool.ruff]
@@ -51,3 +52,17 @@ pythonpath = ["services/app/src"]
 
 [tool.uv]
 package = false
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+relative_files = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+precision = 1
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+]
