@@ -13,3 +13,8 @@
 
 - Add RDBC auth module based on JWT-tokens
 - Create auth API
+
+
+### feat-2
+
+- Add catalog operations with filters, pagination
