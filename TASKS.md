@@ -28,3 +28,8 @@
 ### feat-4
 
 - add admin user creation on application startup
+
+
+### feat-5
+
+- add reviews and ratings for products
