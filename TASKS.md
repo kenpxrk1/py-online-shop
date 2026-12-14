@@ -23,3 +23,8 @@
 ### feat-3
 
 - Add test coverage report tools. Integrate coverage report into ci workflow
+
+
+### feat-4
+
+- add admin user creation on application startup
