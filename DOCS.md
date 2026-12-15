@@ -47,3 +47,19 @@ Administrators can create, update, and deactivate products through
 `POST`, `PATCH`, and `DELETE /api/v1/products`, and manage categories through
 the corresponding `/api/v1/categories` endpoints. Category deletion returns
 `409 Conflict` while products are still assigned to that category.
+
+## Cart
+
+- `POST /api/v1/cart` creates a cart (201) or returns the current cart (200).
+- `GET /api/v1/cart` reads current contents and prices.
+- `POST /api/v1/cart/items` accepts `product_id` and positive integer `quantity`;
+  repeated additions increase the existing quantity.
+- `PATCH /api/v1/cart/items/{item_id}` sets `quantity`.
+- `DELETE /api/v1/cart/items/{item_id}` removes a position (204).
+- `DELETE /api/v1/cart` clears positions, preserving the cart (204).
+- `POST /api/v1/cart/merge` requires Bearer authentication and `X-Cart-Token`.
+
+Guests receive `guest_token` only when creating a cart. Send it as `X-Cart-Token`
+for subsequent requests; only its SHA-256 hash is stored. Guest carts expire after
+30 days (410). A valid Bearer token takes precedence; invalid authentication
+returns 401 even when a guest token is supplied.

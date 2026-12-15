@@ -27,9 +27,9 @@ async def seed_catalog_for_reviews(session_factory) -> dict[str, UUID]:
         await session.flush()
 
         active_product = Product(
-            name="Active Laptop",
-            slug="active-laptop",
-            description="Good laptop",
+            name="Huawei MateBook",
+            slug="huawei-matebook",
+            description="laptop",
             price=Decimal("50000.00"),
             stock_quantity=10,
             categories=[category],
@@ -37,9 +37,9 @@ async def seed_catalog_for_reviews(session_factory) -> dict[str, UUID]:
         )
 
         inactive_product = Product(
-            name="Inactive Laptop",
-            slug="inactive-laptop",
-            description="Old laptop",
+            name="Apple MacBook",
+            slug="apple-macbook",
+            description="laptop",
             price=Decimal("10000.00"),
             stock_quantity=0,
             categories=[category],
@@ -64,8 +64,8 @@ async def create_test_user(
         user = User(
             email=email,
             password_hash=hash_password("password123"),
-            first_name="Test",
-            last_name="User",
+            first_name="Ivan",
+            last_name="Ivanov",
             role=role,
         )
 
@@ -81,7 +81,7 @@ async def get_auth_headers(
     session_factory,
     role: UserRole = UserRole.USER,
 ) -> dict[str, str]:
-    email = f"{role.value.lower()}_{uuid.uuid4().hex}@example.com"
+    email = f"ivanov+{uuid.uuid4().hex}@mail.ru"
 
     await create_test_user(
         session_factory,
@@ -143,7 +143,7 @@ class TestGetProductReviews:
         ids = await seed_catalog_for_reviews(session_factory)
         user = await create_test_user(
             session_factory,
-            "reviewer@example.com",
+            "ivanov@mail.ru",
         )
 
         async with session_factory() as session:
@@ -198,11 +198,11 @@ class TestGetProductReviews:
 
         first_user = await create_test_user(
             session_factory,
-            "user1@mail.ru",
+            "ivanov@mail.ru",
         )
         second_user = await create_test_user(
             session_factory,
-            "user2@mail.ru",
+            "pupkin@mail.ru",
         )
 
         async with session_factory() as session:
