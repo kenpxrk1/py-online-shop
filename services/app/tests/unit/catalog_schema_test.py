@@ -12,8 +12,8 @@ def test_product_create_rejects_duplicate_categories() -> None:
 
     with pytest.raises(ValidationError, match="must not contain duplicates"):
         ProductCreate(
-            name="Wireless Headphones",
-            slug="wireless-headphones",
+            name="Huawei FreeBuds",
+            slug="huawei-freebuds",
             price=Decimal("7990.00"),
             category_ids=[audio_category_id, audio_category_id],
         )

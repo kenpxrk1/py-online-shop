@@ -15,7 +15,7 @@ from app.security.tokens import hash_refresh_token, utc_now
 
 def registration_payload(**overrides: str) -> dict[str, str]:
     payload = {
-        "email": "mail@mail.ru",
+        "email": "ivanov@mail.ru",
         "password": "password123",
         "first_name": "Ivan",
         "last_name": "Ivanov",
@@ -72,7 +72,7 @@ async def test_login_stores_only_refresh_token_hash(client, session_factory) -> 
     register(client)
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "mail@mail.ru", "password": "password123"},
+        json={"email": "ivanov@mail.ru", "password": "password123"},
     )
 
     assert response.status_code == 200
@@ -87,7 +87,7 @@ def test_login_does_not_disclose_invalid_credentials(client) -> None:
     register(client)
     bad_password = client.post(
         "/api/v1/auth/login",
-        json={"email": "mail@mail.ru", "password": "password333"},
+        json={"email": "ivanov@mail.ru", "password": "password333"},
     )
     unknown_email = client.post(
         "/api/v1/auth/login",
@@ -103,13 +103,13 @@ async def test_login_rejects_inactive_user(client, session_factory) -> None:
     register(client)
     async with session_factory() as session:
         await session.execute(
-            update(User).where(User.email == "mail@mail.ru").values(is_active=False)
+            update(User).where(User.email == "ivanov@mail.ru").values(is_active=False)
         )
         await session.commit()
 
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "mail@mail.ru", "password": "password123"},
+        json={"email": "ivanov@mail.ru", "password": "password123"},
     )
     assert response.status_code == 401
 
@@ -118,7 +118,7 @@ def test_refresh_rotates_and_rejects_reuse(client) -> None:
     register(client)
     login = client.post(
         "/api/v1/auth/login",
-        json={"email": "mail@mail.ru", "password": "password123"},
+        json={"email": "ivanov@mail.ru", "password": "password123"},
     ).json()
 
     refreshed = client.post("/api/v1/auth/refresh", json={"refresh_token": login["refresh_token"]})
@@ -154,7 +154,7 @@ def test_change_password_revokes_refresh_tokens_and_replaces_login_password(clie
     register(client)
     old_login = client.post(
         "/api/v1/auth/login",
-        json={"email": "mail@mail.ru", "password": "password123"},
+        json={"email": "ivanov@mail.ru", "password": "password123"},
     ).json()
     change = client.post(
         "/api/v1/auth/change-password",
@@ -175,14 +175,14 @@ def test_change_password_revokes_refresh_tokens_and_replaces_login_password(clie
     assert (
         client.post(
             "/api/v1/auth/login",
-            json={"email": "mail@mail.ru", "password": "password123"},
+            json={"email": "ivanov@mail.ru", "password": "password123"},
         ).status_code
         == 401
     )
     assert (
         client.post(
             "/api/v1/auth/login",
-            json={"email": "mail@mail.ru", "password": "password12345"},
+            json={"email": "ivanov@mail.ru", "password": "password12345"},
         ).status_code
         == 200
     )
@@ -192,7 +192,7 @@ def test_change_password_rejects_bad_current_or_new_password(client) -> None:
     register(client)
     tokens = client.post(
         "/api/v1/auth/login",
-        json={"email": "mail@mail.ru", "password": "password123"},
+        json={"email": "ivanov@mail.ru", "password": "password123"},
     ).json()
     headers = {"Authorization": f"Bearer {tokens['access_token']}"}
 
@@ -218,7 +218,7 @@ def test_logout_is_idempotent_and_revokes_refresh_token(client) -> None:
     register(client)
     tokens = client.post(
         "/api/v1/auth/login",
-        json={"email": "mail@mail.ru", "password": "password123"},
+        json={"email": "ivanov@mail.ru", "password": "password123"},
     ).json()
 
     assert (
@@ -245,7 +245,7 @@ def test_current_user_validates_access_token(client) -> None:
     registered = register(client)
     tokens = client.post(
         "/api/v1/auth/login",
-        json={"email": "mail@mail.ru", "password": "password123"},
+        json={"email": "ivanov@mail.ru", "password": "password123"},
     ).json()
 
     success = client.get(
@@ -285,16 +285,16 @@ def test_openapi_uses_http_bearer_authentication() -> None:
 @pytest.mark.asyncio
 async def test_role_dependency_rejects_user_and_allows_admin() -> None:
     checker = require_roles(UserRole.ADMIN)
-    user = User(email="user@example.com", password_hash="hash", first_name="User", last_name="One")
+    user = User(email="ivanov@mail.ru", password_hash="hash", first_name="Ivan", last_name="Ivanov")
     with pytest.raises(HTTPException) as error:
         await checker(user)
     assert error.value.status_code == 403
 
     admin = User(
-        email="admin@example.com",
+        email="pupkin@mail.ru",
         password_hash="hash",
-        first_name="Admin",
-        last_name="One",
+        first_name="Vasya",
+        last_name="Pupkin",
         role=UserRole.ADMIN,
     )
     assert await checker(admin) is admin

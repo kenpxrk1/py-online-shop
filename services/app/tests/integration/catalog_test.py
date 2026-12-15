@@ -17,48 +17,48 @@ async def seed_catalog(session_factory) -> dict[str, str]:
             slug="computer-peripherals",
             description="Keyboards and mice",
         )
-        home = Category(name="Home office", slug="home-office", description="Workplace essentials")
+        home = Category(name="Home office", slug="home-office", description="lamps")
         session.add_all([audio, peripherals, home])
         await session.flush()
 
         headphones = Product(
-            name="Wireless Headphones",
-            slug="wireless-headphones",
-            description="Over-ear headphones with noise cancellation",
+            name="Huawei FreeBuds",
+            slug="huawei-freebuds",
+            description="wireless headphones",
             price=Decimal("7990.00"),
             stock_quantity=18,
             categories=[audio],
         )
         keyboard = Product(
-            name="Mechanical Keyboard",
-            slug="mechanical-keyboard",
-            description="Compact keyboard with tactile switches",
+            name="Apple Keyboard",
+            slug="apple-keyboard",
+            description="wireless keyboard",
             price=Decimal("12990.00"),
             stock_quantity=7,
             categories=[peripherals],
         )
         desk_lamp = Product(
-            name="Adjustable Desk Lamp",
-            slug="adjustable-desk-lamp",
-            description="Warm LED lamp for a home office",
+            name="Xiaomi Lamp",
+            slug="xiaomi-lamp",
+            description="desk lamp",
             price=Decimal("2490.00"),
             stock_quantity=25,
             categories=[home],
         )
         archived_speaker = Product(
-            name="Archived Bluetooth Speaker",
-            slug="archived-bluetooth-speaker",
-            description="No longer sold",
+            name="Xiaomi Speaker",
+            slug="xiaomi-speaker",
+            description="wireless speaker",
             price=Decimal("4990.00"),
             stock_quantity=0,
             is_active=False,
             categories=[audio],
         )
         reviewer = User(
-            email="maria.reviewer@example.com",
+            email="ivanov@mail.ru",
             password_hash=hash_password("maria-reviewer-password"),
-            first_name="Maria",
-            last_name="Petrova",
+            first_name="Ivan",
+            last_name="Ivanov",
         )
         session.add_all([headphones, keyboard, desk_lamp, archived_speaker, reviewer])
         await session.flush()
@@ -90,8 +90,8 @@ async def create_account(session_factory, *, email: str, role: UserRole) -> None
             User(
                 email=email,
                 password_hash=hash_password("secure-catalog-password"),
-                first_name="Olga" if role is UserRole.ADMIN else "Dmitry",
-                last_name="Sokolov",
+                first_name="Mark" if role is UserRole.ADMIN else "Vasya",
+                last_name="Markov" if role is UserRole.ADMIN else "Pupkin",
                 role=role,
             )
         )
@@ -99,7 +99,7 @@ async def create_account(session_factory, *, email: str, role: UserRole) -> None
 
 
 async def authorization_headers(client, session_factory, *, role: UserRole) -> dict[str, str]:
-    email = "olga.admin@example.com" if role is UserRole.ADMIN else "dmitry.user@example.com"
+    email = "markov@mail.ru" if role is UserRole.ADMIN else "pupkin@mail.ru"
     await create_account(session_factory, email=email, role=role)
     response = client.post(
         "/api/v1/auth/login",
@@ -111,12 +111,12 @@ async def authorization_headers(client, session_factory, *, role: UserRole) -> d
 
 def product_payload(category_ids: list[str]) -> dict[str, object]:
     return {
-        "name": "Ergonomic Mouse",
-        "slug": "ergonomic-mouse",
-        "description": "Comfortable wireless mouse for everyday work",
+        "name": "Xiaomi Mouse",
+        "slug": "xiaomi-mouse",
+        "description": "wireless mouse",
         "price": "3490.00",
         "stock_quantity": 14,
-        "image_url": "https://example.com/images/ergonomic-mouse.jpg",
+        "image_url": "https://example.com/images/xiaomi-mouse.jpg",
         "category_ids": category_ids,
     }
 
@@ -148,9 +148,9 @@ async def test_public_catalog_hides_inactive_products_and_returns_details(
     assert listing.status_code == 200
     assert listing.json()["total"] == 3
     assert {item["slug"] for item in listing.json()["items"]} == {
-        "wireless-headphones",
-        "mechanical-keyboard",
-        "adjustable-desk-lamp",
+        "huawei-freebuds",
+        "apple-keyboard",
+        "xiaomi-lamp",
     }
 
     product = client.get(f"/api/v1/products/{ids['headphones']}")
@@ -167,28 +167,28 @@ async def test_catalog_filters_rating_sorting_and_pagination(client, session_fac
 
     category = client.get("/api/v1/products", params={"category_id": ids["audio"]})
     assert category.json()["total"] == 1
-    assert category.json()["items"][0]["slug"] == "wireless-headphones"
+    assert category.json()["items"][0]["slug"] == "huawei-freebuds"
 
     price = client.get("/api/v1/products", params={"min_price": "3000", "max_price": "9000"})
     assert price.json()["total"] == 1
-    assert price.json()["items"][0]["slug"] == "wireless-headphones"
+    assert price.json()["items"][0]["slug"] == "huawei-freebuds"
 
     rating = client.get("/api/v1/products", params={"min_rating": "4"})
     assert rating.json()["total"] == 1
-    assert rating.json()["items"][0]["slug"] == "wireless-headphones"
+    assert rating.json()["items"][0]["slug"] == "huawei-freebuds"
 
     sorted_by_price = client.get("/api/v1/products", params={"sort": "price_desc"})
     assert [item["slug"] for item in sorted_by_price.json()["items"]] == [
-        "mechanical-keyboard",
-        "wireless-headphones",
-        "adjustable-desk-lamp",
+        "apple-keyboard",
+        "huawei-freebuds",
+        "xiaomi-lamp",
     ]
 
     sorted_by_rating = client.get("/api/v1/products", params={"sort": "rating_desc"})
     assert [item["slug"] for item in sorted_by_rating.json()["items"]] == [
-        "wireless-headphones",
-        "mechanical-keyboard",
-        "adjustable-desk-lamp",
+        "huawei-freebuds",
+        "apple-keyboard",
+        "xiaomi-lamp",
     ]
 
     second_page = client.get(
@@ -196,7 +196,7 @@ async def test_catalog_filters_rating_sorting_and_pagination(client, session_fac
     )
     assert second_page.json()["total"] == 3
     assert second_page.json()["pages"] == 2
-    assert [item["slug"] for item in second_page.json()["items"]] == ["mechanical-keyboard"]
+    assert [item["slug"] for item in second_page.json()["items"]] == ["apple-keyboard"]
 
 
 def test_catalog_rejects_invalid_filter_and_pagination_values(client) -> None:
@@ -277,7 +277,7 @@ async def test_category_administration_and_delete_protection(client, session_fac
     category_payload = {
         "name": "Office furniture",
         "slug": "office-furniture",
-        "description": "Furniture for a productive workplace",
+        "description": "desks and chairs",
     }
     assert (
         client.post(

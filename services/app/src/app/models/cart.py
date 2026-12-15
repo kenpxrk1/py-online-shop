@@ -7,9 +7,11 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     String,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy import Enum as SQLAlchemyEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -31,6 +33,13 @@ class Cart(Base):
     __tablename__ = "carts"
 
     __table_args__ = (
+        Index(
+            "uq_carts_active_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'active' AND user_id IS NOT NULL"),
+            sqlite_where=text("status = 'active' AND user_id IS NOT NULL"),
+        ),
         CheckConstraint(
             """
             (user_id IS NOT NULL AND guest_token_hash IS NULL)

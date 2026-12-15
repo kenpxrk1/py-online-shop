@@ -33,3 +33,8 @@
 ### feat-5
 
 - add reviews and ratings for products
+
+### feat-6
+
+- add operations with cart
+- add guest cart support using SHA-256 token
