@@ -270,3 +270,30 @@ async def test_openapi_uses_http_bearer_authentication(client) -> None:
     assert scheme["type"] == "http"
     assert scheme["scheme"] == "bearer"
     assert scheme["bearerFormat"] == "JWT"
+
+
+async def test_password_work_runs_outside_event_loop(client, monkeypatch):
+    from threading import get_ident
+
+    from app.services import auth
+
+    loop_thread = get_ident()
+    hash_password = auth.hash_password
+    verify_password = auth.verify_password
+
+    def hash_in_worker(password):
+        assert get_ident() != loop_thread
+        return hash_password(password)
+
+    def verify_in_worker(password, hashed):
+        assert get_ident() != loop_thread
+        return verify_password(password, hashed)
+
+    monkeypatch.setattr(auth, "hash_password", hash_in_worker)
+    monkeypatch.setattr(auth, "verify_password", verify_in_worker)
+    await register(client)
+    payload = registration_payload()
+    login = await client.post(
+        "/api/v1/auth/login", json={"email": payload["email"], "password": payload["password"]}
+    )
+    assert login.status_code == 200

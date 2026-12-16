@@ -54,6 +54,7 @@ class OrderPromotionRepository:
         )
 
     async def assign(self, promotion_id: UUID, ids: set[UUID], admin_id: UUID) -> int:
+        """Insert only new grants and count them."""
         stmt = (
             insert(UserPromotionGrant)
             .values(
@@ -86,6 +87,7 @@ class OrderPromotionRepository:
         )
 
     async def welcome(self, user_id: UUID, now: datetime) -> None:
+        """Grant the highest unexpired welcome discount once per user."""
         promotion_id = await self.session.scalar(
             select(OrderPromotion.id)
             .where(
@@ -119,6 +121,7 @@ class OrderPromotionRepository:
     async def grants(
         self, user_id: UUID, *, checkout: bool = False
     ) -> list[tuple[OrderPromotion, UserPromotionGrant]]:
+        """Lock eligible grants during checkout to prevent reuse."""
         stmt = (
             select(OrderPromotion, UserPromotionGrant)
             .join(UserPromotionGrant, UserPromotionGrant.promotion_id == OrderPromotion.id)

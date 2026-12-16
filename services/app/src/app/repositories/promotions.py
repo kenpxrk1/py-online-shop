@@ -15,6 +15,7 @@ class PromotionRepository:
 
     @staticmethod
     def _visible(now: datetime):
+        """Require a current promotion with at least one active product."""
         return (
             Promotion.is_active.is_(True),
             Promotion.starts_at <= now,

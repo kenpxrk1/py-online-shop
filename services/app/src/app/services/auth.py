@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -50,7 +51,7 @@ class AuthService:
 
         user = User(
             email=payload.email,
-            password_hash=hash_password(payload.password),
+            password_hash=await asyncio.to_thread(hash_password, payload.password),
             first_name=payload.first_name,
             last_name=payload.last_name,
             role=UserRole.USER,
@@ -72,7 +73,11 @@ class AuthService:
 
     async def login(self, email: str, password: str) -> TokenPair:
         user = await self.users.get_by_email(email)
-        if not user or not user.is_active or not verify_password(password, user.password_hash):
+        if (
+            not user
+            or not user.is_active
+            or not await asyncio.to_thread(verify_password, password, user.password_hash)
+        ):
             await self.session.rollback()
             raise InvalidCredentialsError
         return await self._issue_and_persist_token_pair(user)
@@ -99,12 +104,12 @@ class AuthService:
         current_password: str,
         new_password: str,
     ) -> None:
-        if not verify_password(current_password, user.password_hash):
+        if not await asyncio.to_thread(verify_password, current_password, user.password_hash):
             await self.session.rollback()
             raise InvalidCredentialsError
 
         now = utc_now()
-        user.password_hash = hash_password(new_password)
+        user.password_hash = await asyncio.to_thread(hash_password, new_password)
         await self.refresh_tokens.revoke_active_for_user(user.id, now)
         try:
             await self.session.commit()

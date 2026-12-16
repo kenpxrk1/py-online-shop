@@ -34,6 +34,7 @@ class ProductRepository:
     def _filtered_statement(
         self, query: ProductListQuery
     ) -> Select[tuple[Product, Decimal | None]]:
+        """Apply rating filters after grouping reviews by product."""
         rating = self._rating_expression()
         statement = (
             select(Product, rating.label("rating"))
@@ -101,6 +102,7 @@ class ProductRepository:
         return result.scalar_one_or_none()
 
     async def record_view(self, user_id: UUID, product_id: UUID) -> None:
+        """Keep the latest timestamp and append every view event."""
         viewed_at = utc_now()
         stmt = insert(ProductView).values(
             user_id=user_id, product_id=product_id, viewed_at=viewed_at
@@ -118,6 +120,7 @@ class ProductRepository:
     async def history(
         self, user_id: UUID, page: int, page_size: int
     ) -> tuple[list[tuple[datetime, RatedProduct]], int]:
+        """Load recent active products with their average ratings."""
         filters = (ProductView.user_id == user_id, Product.is_active.is_(True))
         total = await self.session.scalar(
             select(func.count()).select_from(ProductView).join(Product).where(*filters)

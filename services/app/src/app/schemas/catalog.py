@@ -3,7 +3,7 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 
 class CatalogInput(BaseModel):
@@ -42,10 +42,18 @@ class CategoryCreate(CatalogInput):
         return _validate_slug(value)
 
 
+def _reject_null_field(value: object, info: ValidationInfo) -> object:
+    if value is None:
+        raise ValueError(f"{info.field_name} cannot be null")
+    return value
+
+
 class CategoryUpdate(CatalogInput):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     slug: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=5000)
+
+    _reject_null = field_validator("name", "slug", mode="before")(_reject_null_field)
 
     @field_validator("name")
     @classmethod
@@ -120,6 +128,10 @@ class ProductUpdate(CatalogInput):
     stock_quantity: int | None = Field(default=None, ge=0)
     image_url: str | None = Field(default=None, max_length=2048)
     category_ids: list[UUID] | None = None
+
+    _reject_null = field_validator("name", "slug", "price", "stock_quantity", mode="before")(
+        _reject_null_field
+    )
 
     @field_validator("name")
     @classmethod

@@ -36,3 +36,13 @@ def test_refresh_tokens_are_random_and_hash_deterministically() -> None:
     assert first != second
     assert hash_refresh_token(first) == hash_refresh_token(first)
     assert hash_refresh_token(first) != hash_refresh_token(second)
+
+
+def test_empty_jwt_secret_generates_a_per_startup_key():
+    from app.core.config import Settings
+
+    first = Settings(jwt_secret_key="")
+    second = Settings(jwt_secret_key="")
+    assert len(first.jwt_secret_key) >= 32
+    assert first.jwt_secret_key != second.jwt_secret_key
+    assert Settings(jwt_secret_key=first.jwt_secret_key).jwt_secret_key == first.jwt_secret_key

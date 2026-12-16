@@ -62,11 +62,13 @@ async def list_products(
     query: Annotated[ProductListQuery, Depends(get_product_list_query)],
     session: SessionDep,
 ) -> PaginatedProducts:
+    """Filter and sort active products."""
     return await CatalogService(session).list_products(query)
 
 
 @router.get("/{product_id}", response_model=ProductRead, summary="Get an active product")
 async def get_product(product_id: UUID, session: SessionDep, user: Owner) -> ProductRead:
+    """Return an active product and record signed-in views."""
     try:
         return await CatalogService(session).get_product(product_id, user.id if user else None)
     except ProductNotFoundError:
@@ -82,6 +84,7 @@ async def get_product(product_id: UUID, session: SessionDep, user: Owner) -> Pro
     summary="Create a product",
 )
 async def create_product(payload: ProductCreate, session: SessionDep, _: AdminDep) -> ProductRead:
+    """Create a product with optional categories."""
     try:
         return await CatalogService(session).create_product(payload)
     except CategoriesNotFoundError:
@@ -101,6 +104,7 @@ async def update_product(
     session: SessionDep,
     _: AdminDep,
 ) -> ProductRead:
+    """Update selected product fields."""
     try:
         return await CatalogService(session).update_product(product_id, payload)
     except ProductNotFoundError:
@@ -121,6 +125,7 @@ async def update_product(
     "/{product_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Deactivate a product"
 )
 async def deactivate_product(product_id: UUID, session: SessionDep, _: AdminDep) -> Response:
+    """Hide the product from the catalog."""
     try:
         await CatalogService(session).deactivate_product(product_id)
     except ProductNotFoundError:
@@ -137,4 +142,5 @@ async def history(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ProductViewPage:
+    """List recently viewed active products."""
     return await CatalogService(session).history(user.id, page, page_size)

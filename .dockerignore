@@ -1,0 +1,11 @@
+**
+!Dockerfile
+!docker-entrypoint.sh
+!pyproject.toml
+!uv.lock
+!alembic.ini
+!services/app/src/**
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/.DS_Store
