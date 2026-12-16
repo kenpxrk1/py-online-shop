@@ -4,10 +4,18 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.api.v1.dependencies import get_current_user
+from app.api.v1.dependencies import get_current_user, require_roles
 from app.api.v1.routers.cart import Owner, Session, Token
-from app.models.user import User
-from app.schemas.orders import OrderCreate, OrderListResponse, OrderRead
+from app.models.order import OrderStatus
+from app.models.user import User, UserRole
+from app.schemas.orders import (
+    AdminOrderPage,
+    AdminOrderRead,
+    OrderCreate,
+    OrderListResponse,
+    OrderRead,
+    OrderStatusUpdate,
+)
 from app.services.cart import CartError
 from app.services.order_promotions import DiscountError
 from app.services.orders import OrderError, OrderService
@@ -49,3 +57,33 @@ async def history(
 @router.get("/{order_id}", response_model=OrderRead)
 async def detail(order_id: UUID, service: Service, user: UserDep) -> OrderRead:
     return await service.get(order_id, user.id)
+
+
+admin_router = APIRouter(
+    prefix="/admin/orders",
+    tags=["Admin orders"],
+    dependencies=[Depends(require_roles(UserRole.ADMIN))],
+)
+
+
+@admin_router.get("")
+async def admin_orders(
+    service: Service,
+    status: OrderStatus | None = None,
+    user_id: UUID | None = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> AdminOrderPage:
+    return await service.admin_list(status, user_id, page, page_size)
+
+
+@admin_router.get("/{order_id}")
+async def admin_order(order_id: UUID, service: Service) -> AdminOrderRead:
+    return await service.admin_detail(order_id)
+
+
+@admin_router.patch("/{order_id}/status")
+async def change_status(
+    order_id: UUID, payload: OrderStatusUpdate, service: Service
+) -> AdminOrderRead:
+    return await service.change_status(order_id, payload.status)

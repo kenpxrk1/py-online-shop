@@ -62,3 +62,32 @@ class OrderListResponse(BaseModel):
     page: int
     page_size: int
     pages: int
+
+
+class AdminOrderRead(OrderRead):
+    user_id: UUID | None
+
+
+class AdminOrderSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    user_id: UUID | None
+    status: OrderStatus
+    subtotal_amount: Decimal
+    discount_amount: Decimal
+    total_amount: Decimal
+    created_at: datetime
+
+
+class AdminOrderPage(BaseModel):
+    items: list[AdminOrderSummary]
+    total: int
+    page: int
+    page_size: int
+    pages: int
+
+
+class OrderStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: OrderStatus

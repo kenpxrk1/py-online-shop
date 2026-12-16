@@ -1,15 +1,20 @@
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import Select, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.category import Category
 from app.models.product import Product
+from app.models.product_view import ProductView
+from app.models.product_view_event import ProductViewEvent
 from app.models.review import Review
 from app.schemas.catalog import ProductListQuery, ProductSort
+from app.security.tokens import utc_now
 
 
 @dataclass(frozen=True)
@@ -94,6 +99,42 @@ class ProductRepository:
             .where(Product.id == product_id)
         )
         return result.scalar_one_or_none()
+
+    async def record_view(self, user_id: UUID, product_id: UUID) -> None:
+        viewed_at = utc_now()
+        stmt = insert(ProductView).values(
+            user_id=user_id, product_id=product_id, viewed_at=viewed_at
+        )
+        await self.session.execute(
+            stmt.on_conflict_do_update(
+                index_elements=[ProductView.user_id, ProductView.product_id],
+                set_={"viewed_at": func.greatest(ProductView.viewed_at, stmt.excluded.viewed_at)},
+            )
+        )
+        self.session.add(
+            ProductViewEvent(user_id=user_id, product_id=product_id, viewed_at=viewed_at)
+        )
+
+    async def history(
+        self, user_id: UUID, page: int, page_size: int
+    ) -> tuple[list[tuple[datetime, RatedProduct]], int]:
+        filters = (ProductView.user_id == user_id, Product.is_active.is_(True))
+        total = await self.session.scalar(
+            select(func.count()).select_from(ProductView).join(Product).where(*filters)
+        )
+        rows = await self.session.execute(
+            select(ProductView.viewed_at, Product, self._rating_expression())
+            .select_from(ProductView)
+            .join(Product)
+            .outerjoin(Review, Review.product_id == Product.id)
+            .where(*filters)
+            .options(selectinload(Product.categories))
+            .group_by(ProductView.id, Product.id)
+            .order_by(ProductView.viewed_at.desc(), Product.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        return [(date, RatedProduct(product, rating)) for date, product, rating in rows], total or 0
 
     def add(self, product: Product) -> None:
         self.session.add(product)

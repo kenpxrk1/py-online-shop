@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.order import Order
+from app.models.order import Order, OrderStatus
 from app.models.product import Product
 
 
@@ -45,3 +45,27 @@ class OrderRepository:
             .limit(page_size)
         )
         return list(orders), total or 0
+
+    async def admin_list(
+        self, status: OrderStatus | None, user_id: UUID | None, page: int, page_size: int
+    ) -> tuple[list[Order], int]:
+        filters = []
+        if status is not None:
+            filters.append(Order.status == status)
+        if user_id is not None:
+            filters.append(Order.user_id == user_id)
+        total = await self.session.scalar(select(func.count()).select_from(Order).where(*filters))
+        orders = await self.session.scalars(
+            select(Order)
+            .where(*filters)
+            .order_by(Order.created_at.desc(), Order.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        return list(orders), total or 0
+
+    async def admin_get(self, order_id: UUID, *, lock: bool = False) -> Order | None:
+        stmt = select(Order).where(Order.id == order_id).options(selectinload(Order.items))
+        if lock:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return await self.session.scalar(stmt)

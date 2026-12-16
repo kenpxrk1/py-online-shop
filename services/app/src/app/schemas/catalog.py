@@ -203,3 +203,17 @@ class PaginatedProducts(BaseModel):
     page: int
     page_size: int
     pages: int
+
+
+class ProductViewRead(BaseModel):
+    product_id: UUID
+    viewed_at: datetime
+    product: ProductRead
+
+
+class ProductViewPage(BaseModel):
+    items: list[ProductViewRead]
+    total: int
+    page: int
+    page_size: int
+    pages: int

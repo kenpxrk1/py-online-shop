@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.category import Category
@@ -17,6 +17,8 @@ from app.schemas.catalog import (
     ProductListQuery,
     ProductRead,
     ProductUpdate,
+    ProductViewPage,
+    ProductViewRead,
 )
 
 
@@ -76,11 +78,34 @@ class CatalogService:
             pages=(total + query.page_size - 1) // query.page_size,
         )
 
-    async def get_product(self, product_id: UUID) -> ProductRead:
+    async def get_product(self, product_id: UUID, user_id: UUID | None = None) -> ProductRead:
         product = await self.products.get_with_rating(product_id, active_only=True)
         if product is None:
             raise ProductNotFoundError
-        return product_read(product)
+        result = product_read(product)
+        if user_id is not None:
+            try:
+                await self.products.record_view(user_id, product_id)
+                await self.session.commit()
+            except SQLAlchemyError:
+                await self.session.rollback()
+                raise
+        return result
+
+    async def history(self, user_id: UUID, page: int, page_size: int) -> ProductViewPage:
+        rows, total = await self.products.history(user_id, page, page_size)
+        return ProductViewPage(
+            items=[
+                ProductViewRead(
+                    product_id=item.product.id, viewed_at=date, product=product_read(item)
+                )
+                for date, item in rows
+            ],
+            total=total,
+            page=page,
+            page_size=page_size,
+            pages=(total + page_size - 1) // page_size,
+        )
 
     async def create_product(self, payload: ProductCreate) -> ProductRead:
         categories = await self._categories_for_ids(payload.category_ids)

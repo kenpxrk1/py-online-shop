@@ -8,7 +8,13 @@ from app.models.cart import CartStatus
 from app.models.order import Order, OrderStatus
 from app.models.order_item import OrderItem
 from app.repositories.orders import OrderRepository
-from app.schemas.orders import OrderCreate, OrderListResponse, OrderRead
+from app.schemas.orders import (
+    AdminOrderPage,
+    AdminOrderRead,
+    OrderCreate,
+    OrderListResponse,
+    OrderRead,
+)
 from app.services.cart import CartService
 from app.services.order_promotions import OrderPromotionService, discount_amount
 
@@ -114,3 +120,51 @@ class OrderService:
             page_size=page_size,
             pages=(total + page_size - 1) // page_size,
         )
+
+    async def admin_list(
+        self, status: OrderStatus | None, user_id: UUID | None, page: int, page_size: int
+    ) -> AdminOrderPage:
+        orders, total = await self.orders.admin_list(status, user_id, page, page_size)
+        return AdminOrderPage(
+            items=orders,
+            total=total,
+            page=page,
+            page_size=page_size,
+            pages=(total + page_size - 1) // page_size,
+        )
+
+    async def admin_detail(self, order_id: UUID) -> AdminOrderRead:
+        order = await self.orders.admin_get(order_id)
+        if order is None:
+            raise OrderError(404, "Order not found")
+        return AdminOrderRead.model_validate(order)
+
+    async def change_status(self, order_id: UUID, status: OrderStatus) -> AdminOrderRead:
+        try:
+            order = await self.orders.admin_get(order_id, lock=True)
+            if order is None:
+                raise OrderError(404, "Order not found")
+            validate_transition(order.status, status)
+            if order.status != status:
+                order.status = status
+                order.updated_at = datetime.now(UTC)
+                await self.session.flush()
+            result = AdminOrderRead.model_validate(order)
+            await self.session.commit()
+            return result
+        except Exception:
+            await self.session.rollback()
+            raise
+
+
+TRANSITIONS = {
+    OrderStatus.PENDING: {OrderStatus.CONFIRMED, OrderStatus.CANCELLED},
+    OrderStatus.CONFIRMED: {OrderStatus.PROCESSING, OrderStatus.CANCELLED},
+    OrderStatus.PROCESSING: {OrderStatus.SHIPPED, OrderStatus.CANCELLED},
+    OrderStatus.SHIPPED: {OrderStatus.DELIVERED},
+}
+
+
+def validate_transition(current: OrderStatus, target: OrderStatus) -> None:
+    if current != target and target not in TRANSITIONS.get(current, ()):
+        raise OrderError(409, f"Cannot change order status from {current} to {target}")

@@ -1,9 +1,12 @@
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import func, select
 
 from app.models.category import Category
 from app.models.product import Product
+from app.models.product_view import ProductView
+from app.models.product_view_event import ProductViewEvent
 from app.models.review import Review
 from app.models.user import User, UserRole
 from app.security.passwords import hash_password
@@ -303,3 +306,66 @@ async def test_category_administration_and_delete_protection(client, session_fac
     assert (
         await client.get("/api/v1/categories/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
     ).status_code == 404
+
+
+async def test_personal_view_history(client, session_factory):
+    ids = await seed_catalog(session_factory)
+    user = await authorization_headers(client, session_factory, role=UserRole.USER)
+    admin = await authorization_headers(client, session_factory, role=UserRole.ADMIN)
+    history = "/api/v1/me/product-views"
+    headphones = f"/api/v1/products/{ids['headphones']}"
+    assert (await client.get(history)).status_code == 401
+    assert (await client.get(headphones)).status_code == 200
+    assert (
+        await client.get(headphones, headers={"Authorization": "Bearer invalid"})
+    ).status_code == 401
+    assert (await client.get("/api/v1/products/bad", headers=user)).status_code == 422
+    missing = await client.get(f"/api/v1/products/{ids['archived_speaker']}", headers=user)
+    assert missing.status_code == 404
+    unknown = await client.get(
+        "/api/v1/products/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", headers=user
+    )
+    assert unknown.status_code == 404
+    async with session_factory() as session:
+        assert await session.scalar(select(ProductViewEvent.id)) is None
+        assert await session.scalar(select(ProductView.id)) is None
+    assert (await client.get(history, headers=user)).json()["total"] == 0
+    product = (await client.get(headphones, headers=user)).json()
+    first = (await client.get(history, headers=user)).json()["items"][0]
+    assert first["product"] == product
+    await client.get(f"/api/v1/products/{ids['keyboard']}", headers=user)
+    await client.get(headphones, headers=user)
+    page = (await client.get(history, headers=user, params={"page_size": 1})).json()
+    assert page["total"] == page["pages"] == 2
+    assert page["items"][0]["product_id"] == ids["headphones"]
+    assert page["items"][0]["viewed_at"] > first["viewed_at"]
+    second = await client.get(history, headers=user, params={"page_size": 1, "page": 2})
+    assert second.json()["items"][0]["product_id"] == ids["keyboard"]
+    assert (await client.get(history, headers=admin)).json()["items"] == []
+    assert (await client.get(history, headers=user, params={"page_size": 101})).status_code == 422
+    await client.delete(headphones, headers=admin)
+    assert (await client.get(history, headers=user)).json()["total"] == 1
+
+
+async def test_repeated_requests_keep_every_event(client, session_factory):
+    ids = await seed_catalog(session_factory)
+    headers = await authorization_headers(client, session_factory, role=UserRole.USER)
+    url = f"/api/v1/products/{ids['headphones']}"
+    for count in range(1, 51):
+        response = await client.get(url, headers=headers)
+        assert response.status_code == 200
+        if count in (1, 2, 5, 50):
+            history = (await client.get("/api/v1/me/product-views", headers=headers)).json()
+            assert history["total"] == len(history["items"]) == 1
+            assert history["items"][0]["product"] == response.json()
+            async with session_factory() as session:
+                view = (await session.scalars(select(ProductView))).one()
+                assert str(view.product_id) == ids["headphones"]
+                assert (
+                    await session.scalar(select(func.count()).select_from(ProductViewEvent))
+                    == count
+                )
+                assert (
+                    await session.scalar(select(func.max(ProductViewEvent.viewed_at)))
+                    == view.viewed_at
+                )

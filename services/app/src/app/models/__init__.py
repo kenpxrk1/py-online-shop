@@ -7,6 +7,7 @@ from app.models.order_promotion import OrderPromotion, UserPromotionGrant
 from app.models.product import Product
 from app.models.product_category import ProductCategory
 from app.models.product_view import ProductView
+from app.models.product_view_event import ProductViewEvent
 from app.models.promotion import Promotion
 from app.models.promotion_product import PromotionProduct
 from app.models.refresh_token import RefreshToken
@@ -31,5 +32,6 @@ __all__ = [
     "Promotion",
     "PromotionProduct",
     "ProductView",
+    "ProductViewEvent",
     "RefreshToken",
 ]

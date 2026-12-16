@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, Index, Uuid, func
+from sqlalchemy import DateTime, ForeignKey, Index, UniqueConstraint, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -16,6 +16,7 @@ class ProductView(Base):
     __tablename__ = "product_views"
 
     __table_args__ = (
+        UniqueConstraint("user_id", "product_id", name="uq_product_views_user_product"),
         Index(
             "ix_product_views_user_id_viewed_at",
             "user_id",

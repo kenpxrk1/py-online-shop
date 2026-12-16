@@ -120,3 +120,39 @@ At `POST /api/v1/orders`, a signed-in user can supply a reusable public
 inactive code returns 409 without applying a personal discount. Guests can
 check out without a code. Supplying one as a guest returns 401.
 
+
+## Product views
+
+Run `uv run alembic upgrade head` before starting the API. Revision `0004`
+keeps the most recent view per user and product. Downgrading removes the
+unique constraint without restoring discarded duplicates.
+
+Revision `0005` adds `product_view_events`. Each successful authenticated
+product detail request appends one event in the same transaction that updates
+the latest view. The journal starts empty and has no public endpoint.
+Downgrading to `0004` drops the journal and preserves the latest views.
+
+- `GET /api/v1/products/{product_id}` records the latest successful view for a
+  signed-in user. Guest requests leave no history.
+- `GET /api/v1/me/product-views` returns the caller's active products, newest
+  view first. Each entry contains `product_id`, `viewed_at` and `product`.
+  Pagination defaults to page 1 and 20 items, with a maximum of 100.
+
+## Admin orders
+
+All three routes require an ADMIN bearer token.
+
+- `GET /api/v1/admin/orders` includes guest orders with a null `user_id`.
+  Filter by `status` and `user_id`. Pagination uses `page` and `page_size`
+  with the same limits as product views.
+- `GET /api/v1/admin/orders/{order_id}` returns the customer details,
+  delivery address, items and discount snapshot.
+- `PATCH /api/v1/admin/orders/{order_id}/status` accepts a body such as
+  `{"status":"confirmed"}`. Orders advance one step at a time through
+  `pending → confirmed → processing → shipped → delivered`.
+  Cancellation is allowed before shipping. Repeating the current status
+  is harmless. Invalid transitions return 409 and unknown statuses return 422.
+  Status changes preserve order amounts, inventory and discount usage.
+
+Run `uv run pytest services/app/tests/api/e2e` to exercise the full customer
+journey against PostgreSQL through the FastAPI HTTP endpoints.
