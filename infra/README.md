@@ -1,7 +1,7 @@
 
 # Infrastructure
 
-Infrastructure configuration for the Py Online Shop project.
+Infrastructure configuration Py Online Shop project. (Only for local application development)
 
 The current infrastructure consists of:
 
