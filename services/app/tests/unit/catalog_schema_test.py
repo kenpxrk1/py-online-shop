@@ -14,14 +14,14 @@ def test_product_create_rejects_duplicate_categories() -> None:
         ProductCreate(
             name="Huawei FreeBuds",
             slug="huawei-freebuds",
-            price=Decimal("7990.00"),
+            price=Decimal("200.00"),
             category_ids=[audio_category_id, audio_category_id],
         )
 
 
 def test_product_list_query_validates_price_range_and_sort_whitelist() -> None:
     with pytest.raises(ValidationError, match="min_price must not be greater"):
-        ProductListQuery(min_price=Decimal("9000.00"), max_price=Decimal("5000.00"))
+        ProductListQuery(min_price=Decimal("300.00"), max_price=Decimal("100.00"))
 
     query = ProductListQuery(sort="price_asc", page=2, page_size=10)
     assert query.sort is ProductSort.PRICE_ASC

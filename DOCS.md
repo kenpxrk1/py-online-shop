@@ -63,3 +63,16 @@ Guests receive `guest_token` only when creating a cart. Send it as `X-Cart-Token
 for subsequent requests; only its SHA-256 hash is stored. Guest carts expire after
 30 days (410). A valid Bearer token takes precedence; invalid authentication
 returns 401 even when a guest token is supplied.
+
+## Orders
+
+- `POST /api/v1/orders` checks out the current cart and returns the order (201).
+  Send `contact_name`, `contact_email`, `contact_phone`, and `delivery_address`.
+  Use Bearer authentication or, for guests, `X-Cart-Token`. A valid Bearer token
+  takes precedence; invalid authentication returns 401.
+- `GET /api/v1/orders` returns the authenticated user's history, newest first.
+  Supports `page` (default 1) and `page_size` (default 20, maximum 100), with
+  `total` and `pages` metadata.
+- `GET /api/v1/orders/{order_id}` returns an owned order; missing or other users'
+  orders return 404. Guests receive their order only in the checkout response.
+

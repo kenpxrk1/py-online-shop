@@ -30,7 +30,7 @@ async def seed_catalog_for_reviews(session_factory) -> dict[str, UUID]:
             name="Huawei MateBook",
             slug="huawei-matebook",
             description="laptop",
-            price=Decimal("50000.00"),
+            price=Decimal("200.00"),
             stock_quantity=10,
             categories=[category],
             is_active=True,
@@ -40,7 +40,7 @@ async def seed_catalog_for_reviews(session_factory) -> dict[str, UUID]:
             name="Apple MacBook",
             slug="apple-macbook",
             description="laptop",
-            price=Decimal("10000.00"),
+            price=Decimal("100.00"),
             stock_quantity=0,
             categories=[category],
             is_active=False,
@@ -89,7 +89,7 @@ async def get_auth_headers(
         role=role,
     )
 
-    response = client.post(
+    response = await client.post(
         "/api/v1/auth/login",
         json={
             "email": email,
@@ -118,7 +118,7 @@ async def create_review(
     if text is not None:
         payload["text"] = text
 
-    return client.post(
+    return await client.post(
         f"/api/v1/products/{product_id}/reviews",
         json=payload,
         headers=headers,
@@ -157,7 +157,7 @@ class TestGetProductReviews:
             )
             await session.commit()
 
-        response = client.get(f"/api/v1/products/{ids['active_product_id']}/reviews")
+        response = await client.get(f"/api/v1/products/{ids['active_product_id']}/reviews")
 
         assert response.status_code == status.HTTP_200_OK
 
@@ -177,7 +177,7 @@ class TestGetProductReviews:
     ):
         ids = await seed_catalog_for_reviews(session_factory)
 
-        response = client.get(f"/api/v1/products/{ids['active_product_id']}/reviews")
+        response = await client.get(f"/api/v1/products/{ids['active_product_id']}/reviews")
 
         assert response.status_code == status.HTTP_200_OK
 
@@ -224,7 +224,7 @@ class TestGetProductReviews:
             )
             await session.commit()
 
-        response = client.get(
+        response = await client.get(
             f"/api/v1/products/{ids['active_product_id']}/reviews",
             params={
                 "sort": "rating_desc",
@@ -249,7 +249,7 @@ class TestGetProductReviews:
     ):
         ids = await seed_catalog_for_reviews(session_factory)
 
-        response = client.get(f"/api/v1/products/{ids['inactive_product_id']}/reviews")
+        response = await client.get(f"/api/v1/products/{ids['inactive_product_id']}/reviews")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
@@ -257,7 +257,7 @@ class TestGetProductReviews:
         self,
         client,
     ):
-        response = client.get(f"/api/v1/products/{uuid.uuid4()}/reviews")
+        response = await client.get(f"/api/v1/products/{uuid.uuid4()}/reviews")
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
@@ -268,12 +268,12 @@ class TestGetProductReviews:
     ):
         ids = await seed_catalog_for_reviews(session_factory)
 
-        invalid_page = client.get(
+        invalid_page = await client.get(
             f"/api/v1/products/{ids['active_product_id']}/reviews",
             params={"page": 0},
         )
 
-        invalid_sort = client.get(
+        invalid_sort = await client.get(
             f"/api/v1/products/{ids['active_product_id']}/reviews",
             params={"sort": "invalid_sort"},
         )
@@ -431,7 +431,7 @@ class TestCreateReview:
         ids = await seed_catalog_for_reviews(session_factory)
         headers = await get_auth_headers(client, session_factory)
 
-        response = client.post(
+        response = await client.post(
             f"/api/v1/products/{ids['active_product_id']}/reviews",
             json=payload,
             headers=headers,
@@ -461,7 +461,7 @@ class TestUpdateReview:
 
         review_id = create_response.json()["id"]
 
-        update_response = client.patch(
+        update_response = await client.patch(
             f"/api/v1/reviews/{review_id}",
             json={
                 "rating": 5,
@@ -495,7 +495,7 @@ class TestUpdateReview:
 
         review_id = create_response.json()["id"]
 
-        update_response = client.patch(
+        update_response = await client.patch(
             f"/api/v1/reviews/{review_id}",
             json={"text": "Only text changed"},
             headers=headers,
@@ -520,7 +520,7 @@ class TestUpdateReview:
         )
         review_id = create_response.json()["id"]
 
-        response = client.patch(
+        response = await client.patch(
             f"/api/v1/reviews/{review_id}",
             json={"rating": 4},
         )
@@ -544,7 +544,7 @@ class TestUpdateReview:
         )
         review_id = create_response.json()["id"]
 
-        response = client.patch(
+        response = await client.patch(
             f"/api/v1/reviews/{review_id}",
             json={"rating": 1},
             headers=other_headers,
@@ -573,7 +573,7 @@ class TestUpdateReview:
         )
         review_id = create_response.json()["id"]
 
-        response = client.patch(
+        response = await client.patch(
             f"/api/v1/reviews/{review_id}",
             json={"rating": 1},
             headers=admin_headers,
@@ -588,7 +588,7 @@ class TestUpdateReview:
     ):
         headers = await get_auth_headers(client, session_factory)
 
-        response = client.patch(
+        response = await client.patch(
             f"/api/v1/reviews/{uuid.uuid4()}",
             json={"rating": 5},
             headers=headers,
@@ -622,7 +622,7 @@ class TestUpdateReview:
         )
         review_id = create_response.json()["id"]
 
-        response = client.patch(
+        response = await client.patch(
             f"/api/v1/reviews/{review_id}",
             json=payload,
             headers=headers,
@@ -647,7 +647,7 @@ class TestDeleteReview:
         )
         review_id = create_response.json()["id"]
 
-        response = client.delete(
+        response = await client.delete(
             f"/api/v1/reviews/{review_id}",
             headers=headers,
         )
@@ -674,7 +674,7 @@ class TestDeleteReview:
         )
         review_id = create_response.json()["id"]
 
-        response = client.delete(f"/api/v1/reviews/{review_id}")
+        response = await client.delete(f"/api/v1/reviews/{review_id}")
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -695,7 +695,7 @@ class TestDeleteReview:
         )
         review_id = create_response.json()["id"]
 
-        response = client.delete(
+        response = await client.delete(
             f"/api/v1/reviews/{review_id}",
             headers=other_headers,
         )
@@ -709,7 +709,7 @@ class TestDeleteReview:
     ):
         headers = await get_auth_headers(client, session_factory)
 
-        response = client.delete(
+        response = await client.delete(
             f"/api/v1/reviews/{uuid.uuid4()}",
             headers=headers,
         )
@@ -739,7 +739,7 @@ class TestAdminDeleteReview:
         )
         review_id = create_response.json()["id"]
 
-        response = client.delete(
+        response = await client.delete(
             f"/api/v1/admin/reviews/{review_id}",
             headers=admin_headers,
         )
@@ -753,7 +753,7 @@ class TestAdminDeleteReview:
     ):
         headers = await get_auth_headers(client, session_factory)
 
-        response = client.delete(
+        response = await client.delete(
             f"/api/v1/admin/reviews/{uuid.uuid4()}",
             headers=headers,
         )
@@ -771,7 +771,7 @@ class TestAdminDeleteReview:
             UserRole.ADMIN,
         )
 
-        response = client.delete(
+        response = await client.delete(
             f"/api/v1/admin/reviews/{uuid.uuid4()}",
             headers=headers,
         )
@@ -806,7 +806,7 @@ class TestReviewRating:
         )
         assert second_response.status_code == status.HTTP_201_CREATED
 
-        response = client.get(f"/api/v1/products/{ids['active_product_id']}/reviews")
+        response = await client.get(f"/api/v1/products/{ids['active_product_id']}/reviews")
 
         assert response.status_code == status.HTTP_200_OK
 
@@ -832,14 +832,14 @@ class TestReviewRating:
         )
         review_id = create_response.json()["id"]
 
-        delete_response = client.delete(
+        delete_response = await client.delete(
             f"/api/v1/reviews/{review_id}",
             headers=headers,
         )
 
         assert delete_response.status_code == status.HTTP_204_NO_CONTENT
 
-        response = client.get(f"/api/v1/products/{ids['active_product_id']}/reviews")
+        response = await client.get(f"/api/v1/products/{ids['active_product_id']}/reviews")
 
         assert response.status_code == status.HTTP_200_OK
 

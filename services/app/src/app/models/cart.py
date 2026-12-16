@@ -38,7 +38,6 @@ class Cart(Base):
             "user_id",
             unique=True,
             postgresql_where=text("status = 'active' AND user_id IS NOT NULL"),
-            sqlite_where=text("status = 'active' AND user_id IS NOT NULL"),
         ),
         CheckConstraint(
             """

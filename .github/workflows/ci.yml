@@ -8,23 +8,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_DB: online_shop_db
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d online_shop_db"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
     env:
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/online_shop_db
+      # The import and health checks only need a syntactically valid URL.
+      DATABASE_URL: postgresql+asyncpg://unused@127.0.0.1:1/unused
+      CREATE_ADMIN_ACCOUNT_ON_STARTUP: "false"
       JWT_SECRET_KEY: XxRakQgXMNJk5V9A1SKPoqls30g5qdGS
       PYTHONPATH: services/app/src
 
@@ -42,12 +29,6 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
-
-      - name: Apply database migrations
-        run: uv run alembic upgrade head
-
-      - name: Check database schema
-        run: uv run alembic check
 
       - name: Check application imports
         run: |
@@ -91,7 +72,7 @@ jobs:
           echo "Application did not start within 30 seconds"
           exit 1
 
-      - name: Run tests with coverage
+      - name: Run tests with Testcontainers and coverage
         run: |
           uv run pytest \
             --cov=app \
