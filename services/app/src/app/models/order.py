@@ -38,6 +38,10 @@ class Order(Base):
 
     __table_args__ = (
         CheckConstraint(
+            "discount_amount >= 0 AND subtotal_amount = total_amount + discount_amount",
+            name="amounts",
+        ),
+        CheckConstraint(
             "total_amount >= 0",
             name="total_amount_non_negative",
         ),
@@ -64,6 +68,13 @@ class Order(Base):
         default=OrderStatus.PENDING,
         nullable=False,
     )
+
+    subtotal_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    discount_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+    order_promotion_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("order_promotions.id"))
+    promotion_name_snapshot: Mapped[str | None] = mapped_column(String(255))
+    promotion_code_snapshot: Mapped[str | None] = mapped_column(String(32))
+    discount_percent_snapshot: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
 
     total_amount: Mapped[Decimal] = mapped_column(
         Numeric(12, 2),

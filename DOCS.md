@@ -76,3 +76,47 @@ returns 401 even when a guest token is supplied.
 - `GET /api/v1/orders/{order_id}` returns an owned order; missing or other users'
   orders return 404. Guests receive their order only in the checkout response.
 
+
+## Promotions
+
+- `GET /api/v1/promotions` lists public promotions, ordered by start time.
+- `GET /api/v1/promotions/{promotion_id}` returns a public promotion.
+- `GET /api/v1/admin/promotions` lists all promotions, newest first. It accepts
+  an optional `is_active` filter.
+- `GET /api/v1/admin/promotions/{promotion_id}` returns a promotion with its full
+  product list and current status.
+- `POST /api/v1/promotions` creates an inactive promotion by default.
+- `PATCH /api/v1/promotions/{promotion_id}` updates fields and replaces the product
+  list when `product_ids` is supplied.
+- `DELETE /api/v1/promotions/{promotion_id}` deactivates the promotion and keeps
+  its product links.
+
+
+## Order discounts
+
+Run `uv run alembic upgrade head` before starting the updated app. Migration
+`0003` preserves previous order totals and sets their discount to zero.
+Order discounts are independent of product promotions and do not change cart prices.
+
+- Admins use `POST /api/v1/admin/order-promotions` to create a campaign with
+  `name`, `type`, `discount_percent`, `starts_at`, `ends_at` and optional
+  `is_active` (default false). Only `public` campaigns require and accept a code.
+  `GET` on the same path accepts `type`, `is_active`, `page` and `page_size`.
+- `PATCH /api/v1/admin/order-promotions/{promotion_id}` updates a campaign.
+  Its type and code are fixed. `DELETE` on that path deactivates it.
+- `POST /api/v1/admin/order-promotions/{promotion_id}/assignments` accepts
+  `user_ids` for a `personal` campaign. A missing or inactive user rejects the
+  entire batch (409). Counts of `assigned` and `existing` use distinct users.
+  Reassigning a used or revoked grant does not restore it.
+- `DELETE /api/v1/admin/order-promotions/{promotion_id}/assignments/{user_id}`
+  revokes an unused grant. Used grants return 409.
+- `POST /api/v1/auth/register` grants at most one enabled, unexpired `welcome`
+  campaign to a new user. Scheduled grants become available at their start time.
+  `GET /api/v1/me/order-promotions` shows the signed-in user's grants with
+  `is_available` and `is_used`.
+
+At `POST /api/v1/orders`, a signed-in user can supply a reusable public
+`promotion_code`. Codes ignore surrounding whitespace and case. An invalid or
+inactive code returns 409 without applying a personal discount. Guests can
+check out without a code. Supplying one as a guest returns 401.
+
