@@ -25,7 +25,7 @@ async def seed_catalog(session_factory) -> dict[str, str]:
             name="Huawei FreeBuds",
             slug="huawei-freebuds",
             description="wireless headphones",
-            price=Decimal("7990.00"),
+            price=Decimal("200.00"),
             stock_quantity=18,
             categories=[audio],
         )
@@ -33,7 +33,7 @@ async def seed_catalog(session_factory) -> dict[str, str]:
             name="Apple Keyboard",
             slug="apple-keyboard",
             description="wireless keyboard",
-            price=Decimal("12990.00"),
+            price=Decimal("300.00"),
             stock_quantity=7,
             categories=[peripherals],
         )
@@ -41,7 +41,7 @@ async def seed_catalog(session_factory) -> dict[str, str]:
             name="Xiaomi Lamp",
             slug="xiaomi-lamp",
             description="desk lamp",
-            price=Decimal("2490.00"),
+            price=Decimal("100.00"),
             stock_quantity=25,
             categories=[home],
         )
@@ -49,7 +49,7 @@ async def seed_catalog(session_factory) -> dict[str, str]:
             name="Xiaomi Speaker",
             slug="xiaomi-speaker",
             description="wireless speaker",
-            price=Decimal("4990.00"),
+            price=Decimal("150.00"),
             stock_quantity=0,
             is_active=False,
             categories=[audio],
@@ -101,7 +101,7 @@ async def create_account(session_factory, *, email: str, role: UserRole) -> None
 async def authorization_headers(client, session_factory, *, role: UserRole) -> dict[str, str]:
     email = "markov@mail.ru" if role is UserRole.ADMIN else "pupkin@mail.ru"
     await create_account(session_factory, email=email, role=role)
-    response = client.post(
+    response = await client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": "secure-catalog-password"},
     )
@@ -114,7 +114,7 @@ def product_payload(category_ids: list[str]) -> dict[str, object]:
         "name": "Xiaomi Mouse",
         "slug": "xiaomi-mouse",
         "description": "wireless mouse",
-        "price": "3490.00",
+        "price": "100.00",
         "stock_quantity": 14,
         "image_url": "https://example.com/images/xiaomi-mouse.jpg",
         "category_ids": category_ids,
@@ -123,12 +123,12 @@ def product_payload(category_ids: list[str]) -> dict[str, object]:
 
 @pytest.mark.asyncio
 async def test_public_catalog_returns_empty_page_and_categories(client, session_factory) -> None:
-    empty_catalog = client.get("/api/v1/products")
+    empty_catalog = await client.get("/api/v1/products")
     assert empty_catalog.status_code == 200
     assert empty_catalog.json() == {"items": [], "total": 0, "page": 1, "page_size": 20, "pages": 0}
 
     await seed_catalog(session_factory)
-    categories = client.get("/api/v1/categories")
+    categories = await client.get("/api/v1/categories")
 
     assert categories.status_code == 200
     assert [category["name"] for category in categories.json()] == [
@@ -144,7 +144,7 @@ async def test_public_catalog_hides_inactive_products_and_returns_details(
 ) -> None:
     ids = await seed_catalog(session_factory)
 
-    listing = client.get("/api/v1/products")
+    listing = await client.get("/api/v1/products")
     assert listing.status_code == 200
     assert listing.json()["total"] == 3
     assert {item["slug"] for item in listing.json()["items"]} == {
@@ -153,45 +153,47 @@ async def test_public_catalog_hides_inactive_products_and_returns_details(
         "xiaomi-lamp",
     }
 
-    product = client.get(f"/api/v1/products/{ids['headphones']}")
+    product = await client.get(f"/api/v1/products/{ids['headphones']}")
     assert product.status_code == 200
-    assert product.json()["rating"] == "5.0"
+    assert Decimal(product.json()["rating"]) == Decimal("5.0")
     assert product.json()["categories"][0]["slug"] == "audio"
-    assert client.get(f"/api/v1/products/{ids['archived_speaker']}").status_code == 404
-    assert client.get("/api/v1/products/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa").status_code == 404
+    assert (await client.get(f"/api/v1/products/{ids['archived_speaker']}")).status_code == 404
+    assert (
+        await client.get("/api/v1/products/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    ).status_code == 404
 
 
 @pytest.mark.asyncio
 async def test_catalog_filters_rating_sorting_and_pagination(client, session_factory) -> None:
     ids = await seed_catalog(session_factory)
 
-    category = client.get("/api/v1/products", params={"category_id": ids["audio"]})
+    category = await client.get("/api/v1/products", params={"category_id": ids["audio"]})
     assert category.json()["total"] == 1
     assert category.json()["items"][0]["slug"] == "huawei-freebuds"
 
-    price = client.get("/api/v1/products", params={"min_price": "3000", "max_price": "9000"})
+    price = await client.get("/api/v1/products", params={"min_price": "150", "max_price": "250"})
     assert price.json()["total"] == 1
     assert price.json()["items"][0]["slug"] == "huawei-freebuds"
 
-    rating = client.get("/api/v1/products", params={"min_rating": "4"})
+    rating = await client.get("/api/v1/products", params={"min_rating": "4"})
     assert rating.json()["total"] == 1
     assert rating.json()["items"][0]["slug"] == "huawei-freebuds"
 
-    sorted_by_price = client.get("/api/v1/products", params={"sort": "price_desc"})
+    sorted_by_price = await client.get("/api/v1/products", params={"sort": "price_desc"})
     assert [item["slug"] for item in sorted_by_price.json()["items"]] == [
         "apple-keyboard",
         "huawei-freebuds",
         "xiaomi-lamp",
     ]
 
-    sorted_by_rating = client.get("/api/v1/products", params={"sort": "rating_desc"})
+    sorted_by_rating = await client.get("/api/v1/products", params={"sort": "rating_desc"})
     assert [item["slug"] for item in sorted_by_rating.json()["items"]] == [
         "huawei-freebuds",
         "apple-keyboard",
         "xiaomi-lamp",
     ]
 
-    second_page = client.get(
+    second_page = await client.get(
         "/api/v1/products", params={"sort": "price_asc", "page": 2, "page_size": 2}
     )
     assert second_page.json()["total"] == 3
@@ -199,16 +201,13 @@ async def test_catalog_filters_rating_sorting_and_pagination(client, session_fac
     assert [item["slug"] for item in second_page.json()["items"]] == ["apple-keyboard"]
 
 
-def test_catalog_rejects_invalid_filter_and_pagination_values(client) -> None:
-    assert client.get("/api/v1/products", params={"page": 0}).status_code == 422
-    assert client.get("/api/v1/products", params={"page_size": 101}).status_code == 422
+async def test_catalog_rejects_invalid_filter_and_pagination_values(client) -> None:
+    assert (await client.get("/api/v1/products", params={"page": 0})).status_code == 422
+    assert (await client.get("/api/v1/products", params={"page_size": 101})).status_code == 422
     assert (
-        client.get(
-            "/api/v1/products", params={"min_price": "9000", "max_price": "1000"}
-        ).status_code
-        == 422
-    )
-    assert client.get("/api/v1/products", params={"min_rating": "5.5"}).status_code == 422
+        await client.get("/api/v1/products", params={"min_price": "250", "max_price": "100"})
+    ).status_code == 422
+    assert (await client.get("/api/v1/products", params={"min_rating": "5.5"})).status_code == 422
 
 
 @pytest.mark.asyncio
@@ -217,30 +216,32 @@ async def test_admin_can_create_update_and_deactivate_product(client, session_fa
     admin_headers = await authorization_headers(client, session_factory, role=UserRole.ADMIN)
     regular_headers = await authorization_headers(client, session_factory, role=UserRole.USER)
 
-    forbidden = client.post(
+    forbidden = await client.post(
         "/api/v1/products", json=product_payload([ids["peripherals"]]), headers=regular_headers
     )
     assert forbidden.status_code == 403
 
-    created = client.post(
+    created = await client.post(
         "/api/v1/products", json=product_payload([ids["peripherals"]]), headers=admin_headers
     )
     assert created.status_code == 201
     product_id = created.json()["id"]
     assert created.json()["categories"][0]["slug"] == "computer-peripherals"
 
-    changed = client.patch(
+    changed = await client.patch(
         f"/api/v1/products/{product_id}",
-        json={"price": "3290.00", "description": None, "category_ids": [ids["audio"]]},
+        json={"price": "200.00", "description": None, "category_ids": [ids["audio"]]},
         headers=admin_headers,
     )
     assert changed.status_code == 200
-    assert changed.json()["price"] == "3290.00"
+    assert changed.json()["price"] == "200.00"
     assert changed.json()["description"] is None
     assert changed.json()["categories"][0]["slug"] == "audio"
 
-    assert client.delete(f"/api/v1/products/{product_id}", headers=admin_headers).status_code == 204
-    assert client.get(f"/api/v1/products/{product_id}").status_code == 404
+    assert (
+        await client.delete(f"/api/v1/products/{product_id}", headers=admin_headers)
+    ).status_code == 204
+    assert (await client.get(f"/api/v1/products/{product_id}")).status_code == 404
 
 
 @pytest.mark.asyncio
@@ -250,22 +251,20 @@ async def test_admin_product_validation_and_unknown_resources(client, session_fa
 
     duplicate_categories = product_payload([ids["audio"], ids["audio"]])
     assert (
-        client.post("/api/v1/products", json=duplicate_categories, headers=headers).status_code
-        == 422
-    )
+        await client.post("/api/v1/products", json=duplicate_categories, headers=headers)
+    ).status_code == 422
 
     unknown_category = product_payload(["aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"])
     assert (
-        client.post("/api/v1/products", json=unknown_category, headers=headers).status_code == 404
-    )
+        await client.post("/api/v1/products", json=unknown_category, headers=headers)
+    ).status_code == 404
     assert (
-        client.patch(
+        await client.patch(
             "/api/v1/products/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
             json={"stock_quantity": 5},
             headers=headers,
-        ).status_code
-        == 404
-    )
+        )
+    ).status_code == 404
 
 
 @pytest.mark.asyncio
@@ -280,16 +279,13 @@ async def test_category_administration_and_delete_protection(client, session_fac
         "description": "desks and chairs",
     }
     assert (
-        client.post(
-            "/api/v1/categories", json=category_payload, headers=regular_headers
-        ).status_code
-        == 403
-    )
-    created = client.post("/api/v1/categories", json=category_payload, headers=admin_headers)
+        await client.post("/api/v1/categories", json=category_payload, headers=regular_headers)
+    ).status_code == 403
+    created = await client.post("/api/v1/categories", json=category_payload, headers=admin_headers)
     assert created.status_code == 201
     category_id = created.json()["id"]
 
-    updated = client.patch(
+    updated = await client.patch(
         f"/api/v1/categories/{category_id}",
         json={"name": "Office furniture and storage"},
         headers=admin_headers,
@@ -297,12 +293,13 @@ async def test_category_administration_and_delete_protection(client, session_fac
     assert updated.status_code == 200
     assert updated.json()["name"] == "Office furniture and storage"
     assert (
-        client.delete(f"/api/v1/categories/{category_id}", headers=admin_headers).status_code == 204
-    )
-    assert client.get(f"/api/v1/categories/{category_id}").status_code == 404
+        await client.delete(f"/api/v1/categories/{category_id}", headers=admin_headers)
+    ).status_code == 204
+    assert (await client.get(f"/api/v1/categories/{category_id}")).status_code == 404
 
     assert (
-        client.delete(f"/api/v1/categories/{ids['audio']}", headers=admin_headers).status_code
-        == 409
-    )
-    assert client.get("/api/v1/categories/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa").status_code == 404
+        await client.delete(f"/api/v1/categories/{ids['audio']}", headers=admin_headers)
+    ).status_code == 409
+    assert (
+        await client.get("/api/v1/categories/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
+    ).status_code == 404
