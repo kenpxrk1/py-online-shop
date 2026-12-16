@@ -9,6 +9,7 @@ from app.api.v1.routers.cart import Owner, Session, Token
 from app.models.user import User
 from app.schemas.orders import OrderCreate, OrderListResponse, OrderRead
 from app.services.cart import CartError
+from app.services.order_promotions import DiscountError
 from app.services.orders import OrderError, OrderService
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
@@ -18,7 +19,7 @@ UserDep = Annotated[User, Depends(get_current_user)]
 async def service(session: Session) -> AsyncIterator[OrderService]:
     try:
         yield OrderService(session)
-    except (CartError, OrderError) as exc:
+    except (CartError, OrderError, DiscountError) as exc:
         raise HTTPException(exc.status, exc.detail) from None
     finally:
         if session.in_transaction():

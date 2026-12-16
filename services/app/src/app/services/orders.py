@@ -10,6 +10,7 @@ from app.models.order_item import OrderItem
 from app.repositories.orders import OrderRepository
 from app.schemas.orders import OrderCreate, OrderListResponse, OrderRead
 from app.services.cart import CartService
+from app.services.order_promotions import OrderPromotionService, discount_amount
 
 
 class OrderError(Exception):
@@ -29,6 +30,8 @@ class OrderService:
     ) -> OrderRead:
         committed = False
         try:
+            if user_id is None and payload.promotion_code is not None:
+                raise OrderError(401, "Sign in to use a promotion code")
             cart, _, _ = await self.carts.current(user_id, token)
             cart_items = await self.carts.repo.items(cart)
             if not cart_items:
@@ -59,14 +62,29 @@ class OrderService:
                         line_total=line_total,
                     )
                 )
+            promotion, grant = await OrderPromotionService(self.session).for_checkout(
+                user_id, payload.promotion_code
+            )
+            discount = (
+                discount_amount(total, promotion.discount_percent) if promotion else Decimal("0.00")
+            )
             order = Order(
                 user_id=user_id,
                 status=OrderStatus.PENDING,
-                total_amount=total,
+                subtotal_amount=total,
+                discount_amount=discount,
+                total_amount=total - discount,
+                order_promotion_id=promotion.id if promotion else None,
+                promotion_name_snapshot=promotion.name if promotion else None,
+                promotion_code_snapshot=promotion.code if promotion else None,
+                discount_percent_snapshot=promotion.discount_percent if promotion else None,
                 items=snapshots,
-                **payload.model_dump(),
+                **payload.model_dump(exclude={"promotion_code"}),
             )
             await self.orders.create(order)
+            if grant is not None:
+                grant.used_at = datetime.now(UTC)
+                grant.order_id = order.id
             for item in cart_items:
                 products[item.product_id].stock_quantity -= item.quantity
                 await self.session.delete(item)

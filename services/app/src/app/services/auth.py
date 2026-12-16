@@ -1,11 +1,12 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.refresh_token import RefreshToken
 from app.models.user import User, UserRole
+from app.repositories.order_promotions import OrderPromotionRepository
 from app.repositories.refresh_tokens import RefreshTokenRepository
 from app.repositories.users import UserRepository
 from app.schemas.auth import RegisterRequest, TokenPair
@@ -56,10 +57,16 @@ class AuthService:
         )
         self.users.add(user)
         try:
-            await self.session.commit()
+            await self.session.flush()
         except IntegrityError as error:
             await self.session.rollback()
             raise EmailAlreadyRegisteredError from error
+        try:
+            await OrderPromotionRepository(self.session).welcome(user.id, utc_now())
+            await self.session.commit()
+        except SQLAlchemyError:
+            await self.session.rollback()
+            raise
         await self.session.refresh(user)
         return user
 

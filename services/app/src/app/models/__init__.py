@@ -3,6 +3,7 @@ from app.models.cart_item import CartItem
 from app.models.category import Category
 from app.models.order import Order, OrderStatus
 from app.models.order_item import OrderItem
+from app.models.order_promotion import OrderPromotion, UserPromotionGrant
 from app.models.product import Product
 from app.models.product_category import ProductCategory
 from app.models.product_view import ProductView
@@ -23,6 +24,8 @@ __all__ = [
     "Cart",
     "CartItem",
     "Order",
+    "OrderPromotion",
+    "UserPromotionGrant",
     "OrderStatus",
     "OrderItem",
     "Promotion",

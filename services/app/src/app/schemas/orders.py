@@ -6,11 +6,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.order import OrderStatus
 from app.schemas.auth import EmailPayload
+from app.schemas.order_promotions import PromotionCode
 
 
 class OrderCreate(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    promotion_code: PromotionCode | None = None
     contact_name: str = Field(min_length=1, max_length=200)
     contact_email: str = Field(max_length=255)
     contact_phone: str = Field(min_length=1, max_length=30)
@@ -42,6 +44,12 @@ class OrderRead(BaseModel):
     delivery_address: str
     id: UUID
     status: OrderStatus
+    subtotal_amount: Decimal
+    discount_amount: Decimal
+    order_promotion_id: UUID | None
+    promotion_name_snapshot: str | None
+    promotion_code_snapshot: str | None
+    discount_percent_snapshot: Decimal | None
     total_amount: Decimal
     items: list[OrderItemRead]
     created_at: datetime
