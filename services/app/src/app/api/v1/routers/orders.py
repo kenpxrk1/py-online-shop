@@ -41,6 +41,7 @@ Service = Annotated[OrderService, Depends(service)]
 async def checkout(
     payload: OrderCreate, service: Service, user: Owner, x_cart_token: Token = None
 ) -> OrderRead:
+    """Place an order from the current cart."""
     return await service.checkout(user.id if user else None, x_cart_token, payload)
 
 
@@ -51,11 +52,13 @@ async def history(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> OrderListResponse:
+    """List your orders, newest first."""
     return await service.list(user.id, page, page_size)
 
 
 @router.get("/{order_id}", response_model=OrderRead)
 async def detail(order_id: UUID, service: Service, user: UserDep) -> OrderRead:
+    """Return one of your orders."""
     return await service.get(order_id, user.id)
 
 
@@ -74,11 +77,13 @@ async def admin_orders(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> AdminOrderPage:
+    """Filter all orders, including guest orders."""
     return await service.admin_list(status, user_id, page, page_size)
 
 
 @admin_router.get("/{order_id}")
 async def admin_order(order_id: UUID, service: Service) -> AdminOrderRead:
+    """Return order details and the discount snapshot."""
     return await service.admin_detail(order_id)
 
 
@@ -86,4 +91,5 @@ async def admin_order(order_id: UUID, service: Service) -> AdminOrderRead:
 async def change_status(
     order_id: UUID, payload: OrderStatusUpdate, service: Service
 ) -> AdminOrderRead:
+    """Apply a permitted order status change."""
     return await service.change_status(order_id, payload.status)

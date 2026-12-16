@@ -12,7 +12,7 @@ jobs:
       # The import and health checks only need a syntactically valid URL.
       DATABASE_URL: postgresql+asyncpg://unused@127.0.0.1:1/unused
       CREATE_ADMIN_ACCOUNT_ON_STARTUP: "false"
-      JWT_SECRET_KEY: XxRakQgXMNJk5V9A1SKPoqls30g5qdGS
+      JWT_SECRET_KEY: ci-only-placeholder-for-import-and-health
       PYTHONPATH: services/app/src
 
     steps:

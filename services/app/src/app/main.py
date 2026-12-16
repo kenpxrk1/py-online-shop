@@ -23,4 +23,5 @@ app.include_router(api_router, prefix="/api/v1")
 
 @app.get("/health", tags=["Health"])
 async def health_check() -> dict[str, str]:
+    """Check API availability."""
     return {"status": "ok"}

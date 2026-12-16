@@ -49,6 +49,7 @@ async def get_product_reviews(
     page_size: Annotated[int, Query(ge=1, le=100)] = 10,
     sort: Annotated[ReviewSort, Query()] = ReviewSort.CREATED_DESC,
 ) -> PaginatedReviews:
+    """List reviews for a product."""
     service = ReviewService(session)
 
     query = ReviewListQuery(
@@ -77,6 +78,7 @@ async def create_product_review(
     session: SessionDep,
     current_user: UserDep,
 ) -> ReviewRead:
+    """Submit a product rating and optional review."""
     service = ReviewService(session)
 
     try:
@@ -107,6 +109,7 @@ async def update_review(
     session: SessionDep,
     current_user: UserDep,
 ) -> ReviewRead:
+    """Edit your review."""
     service = ReviewService(session)
 
     try:
@@ -136,6 +139,7 @@ async def delete_review(
     session: SessionDep,
     current_user: UserDep,
 ) -> None:
+    """Delete your review."""
     service = ReviewService(session)
 
     try:
@@ -164,6 +168,7 @@ async def admin_delete_review(
     session: SessionDep,
     current_user: AdminDep,
 ) -> None:
+    """Remove a review as an administrator."""
     service = ReviewService(session)
 
     try:

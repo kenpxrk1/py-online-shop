@@ -41,6 +41,7 @@ Service = Annotated[OrderPromotionService, Depends(service)]
 async def create(
     payload: OrderPromotionCreate, service: Service, admin: Admin
 ) -> OrderPromotionRead:
+    """Create a public, personal or welcome discount."""
     return await service.create(payload)
 
 
@@ -53,6 +54,7 @@ async def list_promotions(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> PromotionPage[OrderPromotionRead]:
+    """Filter order discounts by type and activity."""
     return await service.list(kind, is_active, page, page_size)
 
 
@@ -60,11 +62,13 @@ async def list_promotions(
 async def update(
     promotion_id: UUID, payload: OrderPromotionUpdate, service: Service, admin: Admin
 ) -> OrderPromotionRead:
+    """Update a discount without changing its code or type."""
     return await service.update(promotion_id, payload)
 
 
 @router.delete("/admin/order-promotions/{promotion_id}", status_code=204)
 async def deactivate(promotion_id: UUID, service: Service, admin: Admin) -> None:
+    """Deactivate an order discount."""
     await service.update(promotion_id, OrderPromotionUpdate(is_active=False))
 
 
@@ -72,11 +76,13 @@ async def deactivate(promotion_id: UUID, service: Service, admin: Admin) -> None
 async def assign(
     promotion_id: UUID, payload: Assignments, service: Service, admin: Admin
 ) -> AssignmentResult:
+    """Assign a personal discount to active users."""
     return await service.assign(promotion_id, payload.user_ids, admin.id)
 
 
 @router.delete("/admin/order-promotions/{promotion_id}/assignments/{user_id}", status_code=204)
 async def revoke(promotion_id: UUID, user_id: UUID, service: Service, admin: Admin) -> None:
+    """Revoke an unused discount."""
     await service.revoke(promotion_id, user_id)
 
 
@@ -84,4 +90,5 @@ async def revoke(promotion_id: UUID, user_id: UUID, service: Service, admin: Adm
 async def mine(
     service: Service, user: Annotated[User, Depends(get_current_user)]
 ) -> list[MyPromotion]:
+    """List your personal and welcome discounts."""
     return await service.mine(user.id)

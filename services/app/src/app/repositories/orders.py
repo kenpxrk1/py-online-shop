@@ -13,6 +13,7 @@ class OrderRepository:
         self.session = session
 
     async def lock_products(self, product_ids: list[UUID]) -> dict[UUID, Product]:
+        """Lock products in a stable order across concurrent checkouts."""
         products = await self.session.scalars(
             select(Product)
             .where(Product.id.in_(product_ids))

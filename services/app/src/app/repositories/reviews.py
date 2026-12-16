@@ -45,7 +45,7 @@ class ReviewRepository:
         product_id: UUID,
         query: ReviewListQuery,
     ) -> tuple[list[Review], int, Decimal | None, int]:
-        # Получаем общее количество отзывов и средний рейтинг.
+        """Calculate the rating across all reviews before pagination."""
         aggregate_result = await self.session.execute(
             select(
                 func.count(Review.id),

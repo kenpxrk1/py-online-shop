@@ -369,3 +369,19 @@ async def test_repeated_requests_keep_every_event(client, session_factory):
                     await session.scalar(select(func.max(ProductViewEvent.viewed_at)))
                     == view.viewed_at
                 )
+
+
+async def test_catalog_patch_rejects_null_required_fields(client, session_factory):
+    ids = await seed_catalog(session_factory)
+    headers = await authorization_headers(client, session_factory, role=UserRole.ADMIN)
+    product = f"/api/v1/products/{ids['headphones']}"
+    category = f"/api/v1/categories/{ids['audio']}"
+    for url, fields in [
+        (product, ("name", "slug", "price", "stock_quantity")),
+        (category, ("name", "slug")),
+    ]:
+        for field in fields:
+            response = await client.patch(url, headers=headers, json={field: None})
+            assert response.status_code == 422
+        response = await client.patch(url, headers=headers, json={"description": None})
+        assert response.status_code == 200 and response.json()["description"] is None

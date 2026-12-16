@@ -12,5 +12,6 @@ router = APIRouter(tags=["Users"])
 @router.get("/me", response_model=UserRead, summary="Get the current user")
 async def read_current_user(
     current_user: Annotated[User, Depends(get_current_user)],
-) -> User:
-    return current_user
+) -> UserRead:
+    """Return the signed-in user’s profile."""
+    return UserRead.model_validate(current_user)

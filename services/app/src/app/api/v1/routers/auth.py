@@ -34,9 +34,10 @@ CurrentUserDep = Annotated[User, Depends(get_current_user)]
     summary="Register a new user",
     responses={status.HTTP_409_CONFLICT: {"description": "Email is already registered"}},
 )
-async def register(payload: RegisterRequest, session: SessionDep) -> User:
+async def register(payload: RegisterRequest, session: SessionDep) -> UserRead:
+    """Register a customer and grant any welcome bonus."""
     try:
-        return await AuthService(session).register(payload)
+        return UserRead.model_validate(await AuthService(session).register(payload))
     except EmailAlreadyRegisteredError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -51,6 +52,7 @@ async def register(payload: RegisterRequest, session: SessionDep) -> User:
     responses={status.HTTP_401_UNAUTHORIZED: {"description": "Invalid credentials"}},
 )
 async def login(payload: LoginRequest, session: SessionDep) -> TokenPair:
+    """Issue access and refresh tokens."""
     try:
         return await AuthService(session).login(payload.email, payload.password)
     except InvalidCredentialsError:
@@ -68,6 +70,7 @@ async def login(payload: LoginRequest, session: SessionDep) -> TokenPair:
     responses={status.HTTP_401_UNAUTHORIZED: {"description": "Invalid refresh token"}},
 )
 async def refresh(payload: RefreshRequest, session: SessionDep) -> TokenPair:
+    """Rotate the refresh token."""
     try:
         return await AuthService(session).refresh(payload.refresh_token)
     except InvalidRefreshTokenError:
@@ -89,6 +92,7 @@ async def change_password(
     session: SessionDep,
     current_user: CurrentUserDep,
 ) -> Response:
+    """Change the password and revoke refresh tokens."""
     try:
         await AuthService(session).change_password(
             current_user,
@@ -111,5 +115,6 @@ async def change_password(
     responses={status.HTTP_204_NO_CONTENT: {"description": "Token is revoked when it exists"}},
 )
 async def logout(payload: RefreshRequest, session: SessionDep) -> Response:
+    """Revoke the supplied refresh token."""
     await AuthService(session).logout(payload.refresh_token)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

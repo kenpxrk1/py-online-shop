@@ -1,3 +1,4 @@
+import asyncio
 import logging
 
 from sqlalchemy.exc import IntegrityError
@@ -42,7 +43,7 @@ async def create_admin_account_if_needed() -> None:
 
         admin = User(
             email=settings.admin_account_login,
-            password_hash=hash_password(settings.admin_account_password),
+            password_hash=await asyncio.to_thread(hash_password, settings.admin_account_password),
             first_name="PyShop",
             last_name="Administrator",
             role=UserRole.ADMIN,
