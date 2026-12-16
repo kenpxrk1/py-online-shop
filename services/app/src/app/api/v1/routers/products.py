@@ -7,7 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import require_roles
+from app.api.v1.dependencies import get_current_user, require_roles
+from app.api.v1.routers.cart import Owner
 from app.db.session import get_db
 from app.models.user import User, UserRole
 from app.schemas.catalog import (
@@ -17,6 +18,7 @@ from app.schemas.catalog import (
     ProductRead,
     ProductSort,
     ProductUpdate,
+    ProductViewPage,
 )
 from app.services.catalog import (
     CatalogService,
@@ -26,6 +28,7 @@ from app.services.catalog import (
 )
 
 router = APIRouter(tags=["Products"])
+views_router = APIRouter(tags=["Products"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_db)]
 AdminDep = Annotated[User, Depends(require_roles(UserRole.ADMIN))]
@@ -63,9 +66,9 @@ async def list_products(
 
 
 @router.get("/{product_id}", response_model=ProductRead, summary="Get an active product")
-async def get_product(product_id: UUID, session: SessionDep) -> ProductRead:
+async def get_product(product_id: UUID, session: SessionDep, user: Owner) -> ProductRead:
     try:
-        return await CatalogService(session).get_product(product_id)
+        return await CatalogService(session).get_product(product_id, user.id if user else None)
     except ProductNotFoundError:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Product not found"
@@ -125,3 +128,13 @@ async def deactivate_product(product_id: UUID, session: SessionDep, _: AdminDep)
             status_code=status.HTTP_404_NOT_FOUND, detail="Product not found"
         ) from None
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@views_router.get("/me/product-views")
+async def history(
+    session: SessionDep,
+    user: Annotated[User, Depends(get_current_user)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> ProductViewPage:
+    return await CatalogService(session).history(user.id, page, page_size)

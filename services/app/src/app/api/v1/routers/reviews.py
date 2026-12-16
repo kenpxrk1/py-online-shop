@@ -42,7 +42,6 @@ AdminDep = Annotated[
     "/products/{product_id}/reviews",
     response_model=PaginatedReviews,
 )
-@router.get("/products/{product_id}/reviews", response_model=PaginatedReviews)
 async def get_product_reviews(
     product_id: UUID,
     session: SessionDep,

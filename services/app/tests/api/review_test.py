@@ -278,8 +278,8 @@ class TestGetProductReviews:
             params={"sort": "invalid_sort"},
         )
 
-        assert invalid_page.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
-        assert invalid_sort.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert invalid_page.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert invalid_sort.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestCreateReview:
@@ -437,7 +437,7 @@ class TestCreateReview:
             headers=headers,
         )
 
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestUpdateReview:
@@ -628,7 +628,7 @@ class TestUpdateReview:
             headers=headers,
         )
 
-        assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
 
 class TestDeleteReview:

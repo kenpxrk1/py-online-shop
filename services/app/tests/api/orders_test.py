@@ -10,7 +10,7 @@ from app.models.cart_item import CartItem
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.product import Product
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.security.tokens import create_access_token
 
 
@@ -261,3 +261,45 @@ async def test_bearer_takes_precedence(client, session_factory, contact):
         assert (await session.get(Cart, guest_id)).status == CartStatus.ACTIVE
         order = await session.get(Order, UUID(response.json()["id"]))
         assert order.user_id == user_id
+
+
+async def test_admin_orders(client, session_factory, contact):
+    guest, _, user_id, _ = await prepare(client, session_factory, guest=True)
+    order = (await client.post("/api/v1/orders", headers=guest, json=contact)).json()
+    async with session_factory() as session:
+        admin = User(
+            email="markov@mail.ru",
+            first_name="Mark",
+            last_name="Markov",
+            role=UserRole.ADMIN,
+            password_hash="unused",
+        )
+        session.add(admin)
+        await session.commit()
+    auth = {"Authorization": f"Bearer {create_access_token(str(admin.id))}"}
+    user = {"Authorization": f"Bearer {create_access_token(str(user_id))}"}
+    url = "/api/v1/admin/orders"
+    detail = f"{url}/{order['id']}"
+    status = f"{detail}/status"
+    confirm = {"status": "confirmed"}
+    for headers, code in [({}, 401), (user, 403)]:
+        assert (await client.get(url, headers=headers)).status_code == code
+        assert (await client.get(detail, headers=headers)).status_code == code
+        assert (await client.patch(status, headers=headers, json=confirm)).status_code == code
+    page = (await client.get(url, headers=auth)).json()
+    assert page["total"] == 1 and page["items"][0]["user_id"] is None
+    assert (await client.get(url, headers=auth, params={"page": 2})).json()["items"] == []
+    assert (await client.get(url, headers=auth, params={"page_size": 101})).status_code == 422
+    assert (await client.get(url, headers=auth, params={"user_id": str(user_id)})).json()[
+        "total"
+    ] == 0
+    assert (await client.get(detail, headers=auth)).json() == order | {"user_id": None}
+    missing = f"{url}/{uuid4()}"
+    assert (await client.get(missing, headers=auth)).status_code == 404
+    assert (await client.patch(missing + "/status", headers=auth, json=confirm)).status_code == 404
+    for payload in [{"status": "bad"}, confirm | {"total_amount": "0"}]:
+        assert (await client.patch(status, headers=auth, json=payload)).status_code == 422
+    assert (await client.patch(status, headers=auth, json={"status": "shipped"})).status_code == 409
+    updated = (await client.patch(status, headers=auth, json=confirm)).json()
+    assert updated == order | confirm | {"updated_at": updated["updated_at"], "user_id": None}
+    assert (await client.get(url, headers=auth, params={"status": "pending"})).json()["total"] == 0
